@@ -44,6 +44,7 @@ export function DownloadQueue({
   onCancel: (id: string) => void;
 }) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [openErrors, setOpenErrors] = useState<Record<string, string | null>>({});
 
   const copyCommand = async (id: string, command: string) => {
     try {
@@ -55,8 +56,14 @@ export function DownloadQueue({
     }
   };
 
-  const openFolder = (dir: string) => {
-    void api.openPath(dir).catch(() => {});
+  const openFolder = async (job: QueueJob) => {
+    setOpenErrors((errors) => ({ ...errors, [job.id]: null }));
+    try {
+      await api.openPath(job.outputDir);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not open the download location.";
+      setOpenErrors((errors) => ({ ...errors, [job.id]: message }));
+    }
   };
 
   if (jobs.length === 0) {
@@ -104,7 +111,7 @@ export function DownloadQueue({
               {status === "completed" && (
                 <button
                   type="button"
-                  onClick={() => openFolder(job.outputDir)}
+                  onClick={() => void openFolder(job)}
                   className="h-7 shrink-0 cursor-pointer rounded-[8px] bg-raised px-2.5 text-xs text-ink"
                 >
                   open
@@ -154,9 +161,9 @@ export function DownloadQueue({
               </div>
             )}
 
-            {status === "failed" && (job.error || snap.error) && (
+            {(openErrors[job.id] || (status === "failed" && (job.error || snap.error))) && (
               <div role="alert" className="rounded-[9px] bg-danger-bg px-3 py-2.5 text-xs leading-relaxed">
-                <span className="text-danger-text">{job.error ?? snap.error}</span>
+                <span className="text-danger-text">{openErrors[job.id] ?? job.error ?? snap.error}</span>
               </div>
             )}
           </div>
