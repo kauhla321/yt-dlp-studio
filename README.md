@@ -171,7 +171,7 @@ src/
 │       ├── settings/route.ts   GET / POST
 │       ├── system/route.ts     GET   → yt-dlp / ffmpeg / Firefox status
 │       ├── tools/route.ts      GET status · POST install yt-dlp/ffmpeg
-│       └── open/route.ts       POST  → reveal a path in Explorer (Windows)
+│       └── open/route.ts       POST  → reveal a path in Finder or Explorer
 ├── components/                 React UI (panels, queue, progress, icons, tools)
 ├── lib/
 │   ├── ytdlp/                  Service layer: exec, analyze, formats, download, progress, errors, system

@@ -1,34 +1,42 @@
 import { NextRequest } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
+import { promisify } from "node:util";
 import { ok, fail, withErrorHandling } from "@/lib/api/respond";
 
 export const dynamic = "force-dynamic";
 
-/**
- * POST /api/open — reveal a download folder (or file) in the system file
- * manager. Windows-only (the shipping target); the path must be absolute and
- * must still exist. The server spawns `explorer.exe` directly with argv (no
- * shell), so no command injection is possible.
- */
+const runFile = promisify(execFile);
+
+/** POST /api/open — open a download folder or reveal a file in Finder or Explorer. */
 export const POST = withErrorHandling(async (req: NextRequest) => {
-  const body = (await req.json().catch(() => ({}))) as { path?: string };
-  const target = body.path?.trim() ?? "";
-  if (!target || !path.isAbsolute(target)) {
+  const body = (await req.json().catch(() => null)) as { path?: unknown } | null;
+  const target = body?.path;
+  if (typeof target !== "string" || !path.isAbsolute(target)) {
     return fail("A valid absolute path is required.", 400);
   }
-  if (!fs.existsSync(target)) {
+  const stat = fs.statSync(target, { throwIfNoEntry: false });
+  if (!stat) {
     return fail("That path no longer exists.", 404);
   }
-  if (process.platform !== "win32") {
-    return fail("Opening folders is only supported on Windows.", 501);
+
+  try {
+    if (process.platform === "darwin") {
+      const args = stat.isDirectory() ? ["-b", "com.apple.finder", target] : ["-R", target];
+      await runFile("/usr/bin/open", args);
+    } else if (process.platform === "win32") {
+      const arg = stat.isDirectory() ? target : `/select,${target}`;
+      const child = spawn("explorer.exe", [arg], { detached: true, stdio: "ignore" });
+      await once(child, "spawn");
+      child.unref();
+    } else {
+      return fail("Opening folders is supported on macOS and Windows.", 501);
+    }
+  } catch {
+    return fail("Could not open the download location.", 500);
   }
 
-  // A directory just opens; a file is selected inside Explorer.
-  const stat = fs.statSync(target);
-  const arg = stat.isDirectory() ? target : `/select,${target}`;
-  const child = spawn("explorer.exe", [arg], { detached: true, stdio: "ignore" });
-  child.unref();
   return ok({ opened: true });
 });

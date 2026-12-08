@@ -198,6 +198,16 @@ function HistoryRow({
   retrying: boolean;
   onRetry: () => void;
 }) {
+  const [openError, setOpenError] = useState<string | null>(null);
+  const openFolder = async () => {
+    setOpenError(null);
+    try {
+      await api.openPath(entry.outputLocation);
+    } catch (error) {
+      setOpenError(error instanceof Error ? error.message : "Could not open the download location.");
+    }
+  };
+
   const tint = TYPE_TINT[entry.type];
   const Icon = tint.Icon;
   const meta = [
@@ -219,6 +229,7 @@ function HistoryRow({
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-[13px] font-medium">{entry.title}</span>
         <span className="truncate text-[11.5px] text-ink-faint">{meta}</span>
+        {openError && <span role="alert" className="text-xs text-danger-text">{openError}</span>}
       </div>
       <span className="w-[84px] shrink-0 text-xs" style={{ color: STATUS_COLOR[entry.status] }}>
         {entry.status}
@@ -229,7 +240,7 @@ function HistoryRow({
             retry
           </Button>
         )}
-        <Button size="xs" variant="secondary" onClick={() => void api.openPath(entry.outputLocation).catch(() => {})}>
+        <Button size="xs" variant="secondary" onClick={() => void openFolder()}>
           open
         </Button>
       </div>
